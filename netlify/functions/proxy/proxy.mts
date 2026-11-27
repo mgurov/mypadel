@@ -45,6 +45,7 @@ export default async (request: Request, _context: Context) => {
 
 
     const headers = new Headers();
+    headers.set('apollographql-client-name', 'nextjs-web');
     const contentType = request.headers.get("content-type");
     if (contentType) {
       headers.set("content-type", contentType);
