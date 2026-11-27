@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { test } from './setup/ourTest'
+import type { WorldEventPairs } from './setup/wordlyTest'
 
 const participants = [
   { id: 'p-alice', userId: 'u-alice', user: { name: 'Alice', firstName: 'Alice', lastName: 'Wonderland', elo: 1500 } },
@@ -292,4 +293,156 @@ test('pulling the courts content down on touch refreshes the event details', asy
   })
 
   await expect(dialog.getByTestId('court-player-p-bob').locator('.court-player-elo')).toHaveText('1900')
+})
+
+const fixedPairs: WorldEventPairs = {
+  pairs: [
+    {
+      id: '2de6839b-223d-4e4b-aede-a7669cbf3de7',
+      combinedElo: 4572,
+      seed: 1,
+      group: 'Advanced',
+      players: [
+        { userId: '3f7428bb-5631-4318-9d8a-257ffbfc24b1', name: 'Michael Pf.', elo: 2632 },
+        { userId: '372338cb-fb45-4c87-a297-a334f778c258', name: 'Balazs M.', elo: 1940 },
+      ],
+    },
+    {
+      id: '41997a72-c05a-4d11-9a1b-1aca5ce4d294',
+      combinedElo: 4227,
+      seed: 2,
+      group: 'Advanced',
+      players: [
+        { userId: '6ec85080-9b94-4249-980f-e5ffb8f3ae6c', name: 'Felix B.', elo: 2016 },
+        { userId: 'df2dd9c7-b11b-4fe9-a0f0-caa1650e6b7a', name: 'Georgii V.', elo: 2211 },
+      ],
+    },
+  ],
+  solo: [{ userId: 'solo-1', name: 'Solo Player', elo: 1800 }],
+  pairCount: 18,
+  minPairs: 4,
+  maxPairs: 20,
+  advancedGroupSize: 10,
+  drawReady: true,
+  drawBlockedReason: null,
+}
+
+async function openFixedPairsCourts(page: import('@playwright/test').Page, world: import('./setup/wordlyTest').World, formatConfig: { pairingStrategy: string } | string = { pairingStrategy: 'FIXED_PAIRS' }) {
+  world.givenEvents([{ id: 'evt-1', title: 'Morning Padel', formatConfig, participants }])
+  world.givenEventPairs('evt-1', fixedPairs)
+  await page.goto('/')
+  await page.getByTestId('fetch-events-button').click()
+  await expect(page.getByText('Morning Padel')).toBeVisible()
+
+  await page.getByTestId('event-actions-button').first().click()
+  await page.getByRole('menuitem', { name: 'Courts' }).click()
+  return page.getByRole('dialog')
+}
+
+test('fixed pairs events show the pairs table by default', async ({ page, world }) => {
+  const dialog = await openFixedPairsCourts(page, world)
+
+  await expect(dialog.getByTestId('court-size-pairs')).toHaveAttribute('aria-pressed', 'true')
+  const table = dialog.getByTestId('pairs-table')
+  await expect(table).toBeVisible()
+  await expect(table.locator('th')).toHaveText(['Seed', 'Group', 'Players', 'Combined ELO'])
+  await expect(table.locator('tbody tr')).toHaveCount(2)
+
+  const firstPair = table.getByTestId('pair-1')
+  await expect(firstPair.getByTestId('pair-seed')).toHaveText('1')
+  await expect(firstPair.getByTestId('pair-group')).toHaveText('Advanced')
+  await expect(firstPair.locator('.pair-player-name')).toHaveText(['Michael Pf.', 'Balazs M.'])
+  await expect(firstPair.locator('.pair-player-elo')).toHaveText(['2632', '1940'])
+  await expect(firstPair.getByTestId('pair-combined-elo')).toHaveText('4572')
+
+  const secondPair = table.getByTestId('pair-2')
+  await expect(secondPair.getByTestId('pair-seed')).toHaveText('2')
+  await expect(secondPair.locator('.pair-player-name')).toHaveText(['Felix B.', 'Georgii V.'])
+  await expect(secondPair.getByTestId('pair-combined-elo')).toHaveText('4227')
+})
+
+test('fixed pairs events show the solo players as JSON below the table', async ({ page, world }) => {
+  const dialog = await openFixedPairsCourts(page, world)
+
+  const solo = dialog.getByTestId('solo-json')
+  await expect(solo).toHaveText(/"name": "Solo Player"/)
+  await expect(solo).toContainText('"elo": 1800')
+})
+
+test('a JSON string formatConfig also selects the pairs view', async ({ page, world }) => {
+  const dialog = await openFixedPairsCourts(page, world, JSON.stringify({ pairingStrategy: 'FIXED_PAIRS' }))
+
+  await expect(dialog.getByTestId('court-size-pairs')).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByTestId('pairs-table')).toBeVisible()
+})
+
+test('pairs are fetched with the event id', async ({ page, world }) => {
+  const pairRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('event-pairs')) pairRequests.push(request.url())
+  })
+
+  await openFixedPairsCourts(page, world)
+
+  await expect.poll(() => pairRequests).toEqual([
+    'http://localhost:5173/dev-proxy/.netlify/functions/event-pairs?eventId=evt-1',
+  ])
+})
+
+test('fixed pairs events can switch back to the regular courts view', async ({ page, world }) => {
+  const dialog = await openFixedPairsCourts(page, world)
+
+  await dialog.getByTestId('court-size-4').click()
+
+  await expect(dialog.getByTestId('court-1')).toBeVisible()
+  await expect(dialog.getByTestId('pairs-table')).toHaveCount(0)
+  await expect(dialog.getByTestId('court-size-pairs')).toHaveAttribute('aria-pressed', 'false')
+
+  await dialog.getByTestId('court-size-pairs').click()
+
+  await expect(dialog.getByTestId('pairs-table')).toBeVisible()
+  await expect(dialog.getByTestId('court-1')).toHaveCount(0)
+})
+
+test('fixed pairs events show an error when pairs cannot be loaded', async ({ page, world }) => {
+  world.givenEvents([{ id: 'evt-1', title: 'Morning Padel', formatConfig: { pairingStrategy: 'FIXED_PAIRS' } }])
+  await page.goto('/')
+  await page.getByTestId('fetch-events-button').click()
+  await expect(page.getByText('Morning Padel')).toBeVisible()
+
+  await page.getByTestId('event-actions-button').first().click()
+  await page.getByRole('menuitem', { name: 'Courts' }).click()
+
+  await expect(page.getByTestId('pairs-error')).toContainText('Failed to load pairs')
+})
+
+test('regular courts events do not fetch pairs', async ({ page, world }) => {
+  const pairRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('event-pairs')) pairRequests.push(request.url())
+  })
+
+  const dialog = await openCourts(page, world)
+
+  await expect(dialog.getByTestId('court-1')).toBeVisible()
+  await expect(dialog.getByTestId('court-size-pairs')).toHaveCount(0)
+  expect(pairRequests).toEqual([])
+})
+
+test('pulling down refreshes the pairs', async ({ page, world }) => {
+  const dialog = await openFixedPairsCourts(page, world)
+  const content = dialog.getByTestId('courts-dialog-content')
+  const box = (await content.boundingBox())!
+
+  world.givenEventPairs('evt-1', {
+    ...fixedPairs,
+    pairs: [{ ...fixedPairs.pairs[0], combinedElo: 5000 }],
+  })
+
+  await page.mouse.move(box.x + 8, box.y + 8)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 8, box.y + 200, { steps: 10 })
+  await page.mouse.up()
+
+  await expect(dialog.getByTestId('pair-1').getByTestId('pair-combined-elo')).toHaveText('5000')
 })

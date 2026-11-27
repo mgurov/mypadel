@@ -13,6 +13,10 @@ export interface User {
   isPremium: boolean
 }
 
+export interface EventFormatConfig {
+  pairingStrategy?: string
+}
+
 export interface Event {
   id: string
   title: string
@@ -30,7 +34,7 @@ export interface Event {
   createdAt: string
   competitionId: string | null
   formatId: string | null
-  formatConfig: string | null
+  formatConfig: EventFormatConfig | string | null
   matchTableStatus: string
   matchTableMode: string
   matchTableGeneratedAt: string | null
@@ -243,6 +247,7 @@ export const EVENT_DETAILS_URL = `${PROXY_BASE}.netlify/functions/event-details`
 export const MEETUP_URL = `/.netlify/functions/proxy/gql2`
 export const PROFILE_URL = `${PROXY_BASE}.netlify/functions/profile`
 export const EVENT_MATCH_TABLE_URL = `${PROXY_BASE}.netlify/functions/event-match-table`
+export const EVENT_PAIRS_URL = `${PROXY_BASE}.netlify/functions/event-pairs`
 
 export async function fetchEventDetail(id: string): Promise<EventDetail> {
   const { data } = await api.get<EventDetail>(`${EVENT_DETAILS_URL}?id=${id}`)
@@ -256,6 +261,36 @@ export async function fetchEventsList(): Promise<Event[]> {
 
 export async function fetchEventMatchTable(eventId: string): Promise<EventMatchTable> {
   const { data } = await api.get<EventMatchTable>(`${EVENT_MATCH_TABLE_URL}?eventId=${eventId}`)
+  return data
+}
+
+export interface EventPairPlayer {
+  userId: string
+  name: string
+  elo: number
+}
+
+export interface EventPair {
+  id: string
+  combinedElo: number
+  players: EventPairPlayer[]
+  seed: number
+  group: string
+}
+
+export interface EventPairsResponse {
+  pairs: EventPair[]
+  solo: EventPairPlayer[]
+  pairCount: number
+  minPairs: number
+  maxPairs: number
+  advancedGroupSize: number
+  drawReady: boolean
+  drawBlockedReason: string | null
+}
+
+export async function fetchEventPairs(eventId: string): Promise<EventPairsResponse> {
+  const { data } = await api.get<EventPairsResponse>(`${EVENT_PAIRS_URL}?eventId=${eventId}`)
   return data
 }
 

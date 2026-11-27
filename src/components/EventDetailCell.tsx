@@ -118,7 +118,7 @@ export function EventDetailCell({ event, onSelect }: { event: Event; onSelect?: 
           )}
         </Menu>
       </div>
-      {courtsOpen && <CourtsDialog open participants={detail?.participants ?? []} waitlistCount={detail?.waitlistCount} description={event.description} onClose={() => setCourtsOpen(false)} onRefresh={() => refetch()} />}
+      {courtsOpen && <CourtsDialog open participants={detail?.participants ?? []} waitlistCount={detail?.waitlistCount} description={event.description} eventId={eventId} formatConfig={event.formatConfig} onClose={() => setCourtsOpen(false)} onRefresh={() => refetch()} />}
       <Dialog open={jsonOpen} onClose={() => setJsonOpen(false)} maxWidth="md" fullWidth>
         <DialogTitle>Event Details</DialogTitle>
         <DialogContent>

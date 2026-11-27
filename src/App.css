@@ -572,6 +572,82 @@
   margin-top: 16px;
 }
 
+.pairs-section {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.pairs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.pairs-table th,
+.pairs-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e0e0e0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.pairs-table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: #757575;
+  white-space: nowrap;
+}
+
+.pairs-table td:first-child,
+.pairs-table td:last-child {
+  white-space: nowrap;
+}
+
+.pair-player {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pair-player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pair-player-elo {
+  font-weight: 600;
+}
+
+.pairs-loading {
+  display: flex;
+  justify-content: center;
+  padding: 24px;
+}
+
+.pairs-error {
+  padding: 12px;
+  border-radius: 4px;
+  background: #ffebee;
+  color: #b71c1c;
+  font-size: 12px;
+}
+
+.solo-section {
+  margin-top: 16px;
+}
+
+.solo-json {
+  margin: 4px 0 0;
+  padding: 8px;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  background: #fafafa;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .court-dialog-title-row {
   display: flex;
   align-items: center;

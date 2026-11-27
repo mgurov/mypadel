@@ -27,7 +27,7 @@ interface WorldEvent {
   freeCancellationUntil: string | null
   competitionId: string | null
   formatId: string | null
-  formatConfig: string | null
+  formatConfig: { pairingStrategy?: string } | string | null
   matchTableStatus: string
   matchTableMode: string
   matchTableGeneratedAt: string | null
@@ -40,6 +40,23 @@ interface WorldEventDetail extends WorldEvent {
   waitlistCount: number
   currentUserPayment: unknown
   currentUserWaitlistPosition: number | null
+}
+
+interface WorldEventPairPlayer {
+  userId: string
+  name: string
+  elo: number
+}
+
+export interface WorldEventPairs {
+  pairs: { id: string; combinedElo: number; players: WorldEventPairPlayer[]; seed: number; group: string }[]
+  solo: WorldEventPairPlayer[]
+  pairCount: number
+  minPairs: number
+  maxPairs: number
+  advancedGroupSize: number
+  drawReady: boolean
+  drawBlockedReason: string | null
 }
 
 interface MeetupNode {
@@ -247,6 +264,7 @@ class World {
     meetupEvents: [] as MeetupNode[],
     registrations: [] as WorldRegistration[],
     matchTables: new Map<string, WorldMatchTable>(),
+    eventPairs: new Map<string, WorldEventPairs>(),
     profileStatus: 200,
     eventsStatus: 200,
     user: defaultUser,
@@ -293,6 +311,14 @@ class World {
       const table = eventId ? this.state.matchTables.get(eventId) : undefined
       if (table) {
         await route.fulfill({ json: table })
+      } else {
+        await route.fulfill({ status: 404, json: { error: 'not found' } })
+      }
+    } else if (url.pathname.endsWith('/.netlify/functions/event-pairs')) {
+      const eventId = url.searchParams.get('eventId')
+      const pairs = eventId ? this.state.eventPairs.get(eventId) : undefined
+      if (pairs) {
+        await route.fulfill({ json: pairs })
       } else {
         await route.fulfill({ status: 404, json: { error: 'not found' } })
       }
@@ -361,6 +387,10 @@ class World {
       return registration
     })
     return this.state.registrations
+  }
+
+  givenEventPairs(eventId: string, pairs: WorldEventPairs): void {
+    this.state.eventPairs.set(eventId, pairs)
   }
 
   givenProfileUnavailable() {
